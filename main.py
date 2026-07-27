@@ -2,6 +2,7 @@ from dotenv import load_dotenv
 import os
 import base64
 from requests import post
+from requests import get
 import json
 import urllib.parse
 import webbrowser
@@ -53,7 +54,27 @@ def get_token(code):
 def get_auth_header(token):
     return {"Authorization": "Bearer " + token}
 
+def request_current_track(token):
+    url = "https://api.spotify.com/v1/me/player/currently-playing"
+    headers = get_auth_header(token)
+    result = get(url, headers=headers)
+    if result.status_code == 200: #there is a song playing
+        json_result = json.loads(result.content)
+        return json_result
+    if result.status_code == 204:
+        print("Nothing is playing right now.")
+        return None
+    if result.status_code == 401: #expired token
+        print("Token expired")
+        return None
+    if result.status_code == 403:
+        print("Bad Request")
+        return None
 
+def get_current_track(json_result):
+    track_name = json_result["item"]["name"]
+    artist_name = json_result["item"]["artists"][0]["name"]
+    return track_name, artist_name
 
 if __name__ ==  "__main__":
     login()
@@ -61,3 +82,8 @@ if __name__ ==  "__main__":
     tokens = get_token(code)
     print("Access token:", tokens["access_token"])
     print("Refresh token:", tokens["refresh_token"])
+    access_token = tokens["access_token"]
+    track_data=request_current_track(access_token)
+    if track_data:
+        track_name, artist_name = get_current_track(track_data)
+        print(track_name, "by", artist_name)
